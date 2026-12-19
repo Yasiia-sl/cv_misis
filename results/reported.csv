@@ -1,0 +1,8 @@
+source,model_or_mode,iou_min,iou_max,dice_min,dice_max,status
+slide3,DeepLabV3,0.75,0.80,0.72,0.80,unverified
+slide3,DetectorUNet,0.70,0.76,0.68,0.75,unverified
+slide3,FCN,0.65,0.72,0.63,0.70,unverified
+slide9,static,0.48,0.55,0.45,0.52,unverified
+slide9,adaptive,0.68,0.73,0.65,0.72,unverified
+speech12,static,0.48,0.55,0.45,0.57,unverified
+speech12,adaptive,0.68,0.76,0.65,0.74,unverified
