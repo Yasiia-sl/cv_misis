@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -135,6 +136,8 @@ assert (
     len(common) == 264
     and ((common.best.line >= 0.8) & (common.best.cross < 0.8)).sum() == 38
 )
+# На каком числе пар покрытие одним фрагментом выросло до порога?
+assert ((common.best.line < 0.8) & (common.best.cross >= 0.8)).sum() == 0
 assert ((w.cover.cross >= 0.8) & (w.best.cross < 0.8)).sum() == 83
 assert (
     w.cover.loc[508, "cross"] == 1 and round(w.best.loc[508, "cross"] * 100, 1) == 53.3
@@ -225,4 +228,19 @@ false_pairs = f[f.kind != "true"]
 assert false_pairs.groupby("gap").Photo.sum().tolist() == [43, 44, 40, 36]
 assert (~f[f.kind == "both"].Photo).sum() == 943
 assert round(100 * (1 - 163 / 261), 1) == 37.5 and round(731 / 261, 1) == 2.8
+# В заключении приведены доли по каждому виду пары, а не по всей выборке.
+assert len(f.query("kind=='true'")) == 1080 and len(false_pairs) == 2160
+for rows, rates in [(f[f.kind == "true"], [24.2, 67.7]), (false_pairs, [12.1, 7.5])]:
+    assert (100 * rows[["RF", "Photo"]].mean()).round(1).tolist() == rates
+decisions = f.pivot(index=["id", "trial"], columns="kind", values="RF")
+assert (decisions["true"] == decisions["both"]).all()
+
+# Рисунки статьи и исходные снимки должны соответствовать описанию в README.
+tex = (root / "article.tex").read_text(encoding="utf-8")
+files = re.findall(r"\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}", tex)
+assert files and all((root / file).is_file() for file in files)
+assert files[0] == "figures/severstal_details.png"
+assert {"2e2f5467c.jpg", "2d61e4f9f.jpg", "2cfa58247.jpg", "2cd524ca5.jpg"} <= set(sev.image)
+citations = re.findall(r"\\cite\{([^}]+)\}", tex)
+assert list(dict.fromkeys(citations)) == re.findall(r"\\bibitem\{([^}]+)\}", tex)
 print("SteelLines OK")

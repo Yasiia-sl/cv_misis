@@ -131,27 +131,3 @@ ax.set_yticks(range(0, 101, 20))
 ax.set_ylim(0, 105)
 ax.legend(ncol=3, loc="lower right", frameon=False, handlelength=0.7, columnspacing=1.1)
 save("photos")
-
-# Два исходных варианта из тех же групп, что и на рисунке 4.
-fig, axes = plt.subplots(2, 2, figsize=(5.1, 3.48))
-for row, seed in enumerate([508, 507]):
-    images, *_ = scene(seed)
-    for col, case in enumerate(("mixed", "cross")):
-        ax = axes[row, col]
-        gray = images[case]
-        if gray.shape[0] > gray.shape[1]:
-            gray = gray.T
-        ax.imshow(gray, cmap="gray", vmin=0, vmax=255, interpolation="nearest")
-        ax.axis("off")
-        if not col:
-            ax.text(
-                -0.025,
-                0.5,
-                "аб"[row],
-                va="center",
-                ha="right",
-                transform=ax.transAxes,
-                fontsize=11,
-            )
-fig.subplots_adjust(left=0.04, right=1, top=1, bottom=0, hspace=0.02, wspace=0.03)
-save("inputs")
