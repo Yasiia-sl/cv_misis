@@ -1,4 +1,0 @@
-cell,stage,epoch,logged_lr,seconds,loss,val_dice,val_loss
-38,256x256 crops - Frozen encoder: 68178409 trainable parameters,1/1,1.0e-03,359,2.4777,0.85944,1.1329
-38,256x256 crops - 93621081 trainable parameters,1/1,1.0e-04,409,0.4815,0.87876,0.7910
-38,512x256 crops,1/1,5.0e-06,642,0.4997,0.89123,0.6569

@@ -1,4 +1,10 @@
+* text=auto
+*.py text eol=lf
+*.csv text eol=lf
+*.sh text eol=lf
+*.tex text eol=lf
 misisarticle.cls -text
-
-annotations/labels.csv -text
-annotations/session.json -text
+*.pdf binary
+*.npz binary
+*.jpg binary
+*.png binary
