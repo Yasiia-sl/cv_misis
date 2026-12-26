@@ -235,6 +235,53 @@ for rows, rates in [(f[f.kind == "true"], [24.2, 67.7]), (false_pairs, [12.1, 7.
 decisions = f.pivot(index=["id", "trial"], columns="kind", values="RF")
 assert (decisions["true"] == decisions["both"]).all()
 
+# Связность сравнивается только для линий, найденных на обоих изображениях.
+before = common.best.line >= 0.8
+after = common.best.cross >= 0.8
+assert pd.crosstab(before, after).values.tolist() == [[44, 0], [38, 182]]
+
+# Сравнение покрытия на одной и той же оси с линией и без нее.
+bg = read("background")
+assert not bg.duplicated(["seed", "threshold"]).any() and len(bg) == 960
+assert (bg.common.between(0, bg.background) & (bg.common <= bg.hits)).all()
+assert (bg.hits + bg.background - bg.common <= bg.n).all()
+for level, near, total, on_both, only in [(2, 479, 458, 238, 220), (6.5, 3, 265, 0, 265)]:
+    group = bg[bg.threshold == level].set_index("seed").sort_index()
+    ref = q[(q.threshold == level) & (q.case == "cross")].set_index("seed").sort_index()
+    assert group.index.tolist() == ref.index.tolist() == list(range(240, 720))
+    assert np.allclose(group.hits / group.n, ref.cover)
+    line = group.hits / group.n >= 0.8
+    control = group.background / group.n >= 0.8
+    assert (group.background > 0).sum() == near and line.sum() == total
+    assert control.sum() == (line & control).sum() == on_both
+    assert (line & ~control).sum() == only
+
+# Каждая модельная трещина сравнивается с отрезком на том же фоне.
+b = read("bends").set_index("seed").sort_index()
+ref = cross.query("method=='along' and kind=='crack'").set_index("seed").sort_index()
+assert len(b) == 240 and b.index.equals(ref.index) and np.allclose(b.cover, ref.cover)
+assert (b.mixed.between(0, b.vertices) & b.off_line.between(b.mixed, 8 * b.mixed)).all()
+assert b.mixed.sum() == 7588 and b.vertices.sum() == 8286
+totals = b.groupby(b.cover >= 0.8)[["mixed", "vertices"]].sum()
+assert (100 * totals.mixed / totals.vertices).round(1).tolist() == [94.9, 88.4]
+assert pd.crosstab(b.cover >= 0.8, b.straight_cover >= 0.8).values.tolist() == [
+    [94, 24], [2, 120]
+]
+# Для каждого снимка сохранены исходное положение оси и четыре сдвига.
+off = read("axis_offsets")
+assert not off.duplicated(["image", "dx", "dy"]).any()
+assert len(off) == 90 and off.hits.between(0, off.n).all()
+assert (off.groupby("image").n.nunique() == 1).all()
+cov = (off.hits / off.n).groupby([off.dx, off.dy])
+assert (cov.size() == 18).all()
+assert (100 * cov.median()).round(1).to_dict() == {
+    (-1, 0): 67.2, (0, -1): 72.4, (0, 0): 70.8, (0, 1): 68.8, (1, 0): 68.5
+}
+zero = off.query("dx == 0 and dy == 0").set_index("image").sort_index()
+ref = pp[pp.radius == 1].set_index("image").sort_index()
+assert zero.index.equals(ref.index) and np.allclose(zero.hits / zero.n, ref.cover)
+assert round(100 * (cov.median() - cov.median().loc[0, 0]).abs().max(), 1) == 3.6
+
 # Рисунки статьи и исходные снимки должны соответствовать описанию в README.
 tex = (root / "article.tex").read_text(encoding="utf-8")
 files = re.findall(r"\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}", tex)

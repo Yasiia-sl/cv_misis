@@ -25,7 +25,12 @@ def design(i):
     )
 
 
-def scene(i, extra_masks=False):
+def scene(i, extra_masks=False, *, straighten=False, bends=None):
+    """Дополнительно можно выпрямить ось или получить маску вершин излома.
+
+    Параметр bends принимает словарь для сбора разметки после поворота.
+    Без этих параметров генератор создает исходные изображения статьи.
+    """
     d = design(i)
     rng = np.random.default_rng(391014 + i)
 
@@ -55,6 +60,9 @@ def scene(i, extra_masks=False):
     else:
         yy += rng.uniform(-2, 2) * np.sin(xx / 32)
     pts = list(zip(xx.tolist(), np.rint(yy).astype(int).tolist()))
+
+    if straighten:
+        pts = [pts[0], pts[-1]]
 
     def stroke(w):
         a = Image.new("L", (W, H))
@@ -89,6 +97,14 @@ def scene(i, extra_masks=False):
         k: transform(v.clip(0, 255).round().astype("uint8"))
         for k, v in zip(CASES, arrays)
     }
+    if bends is not None:
+        # Шаг по x одинаков, поэтому смена наклона равносильна ненулевой
+        # второй разности ординат. Крайние две точки не являются изломами.
+        corners = np.zeros_like(axis_mask)
+        points = np.asarray(pts)
+        vertices = points[1:-1][np.diff(points[:, 1], n=2) != 0]
+        corners[vertices[:, 1], vertices[:, 0]] = True
+        bends["vertices"] = transform(corners)
     if extra_masks:
         return (
             ims,
@@ -100,7 +116,10 @@ def scene(i, extra_masks=False):
     return ims, transform(axis_mask), transform(line), transform(spot)
 
 
-def response(gray):
+DIRECTIONS = ((0, 4), (3, 3), (4, 0), (3, -3))
+
+
+def response(gray, *, return_orientation=False):
     """Вход ограничен яркостью. Ни ось, ни тип дефекта детектору не передаются."""
     a = nd.gaussian_filter(gray.astype(np.float32), 0.75)
     base = np.abs(a - nd.uniform_filter(a, size=11))
@@ -108,7 +127,9 @@ def response(gray):
     score = np.zeros_like(a)
     h, w = a.shape
     along = np.zeros_like(a)
-    for dy, dx in ((0, 4), (3, 3), (4, 0), (3, -3)):
+    if return_orientation:
+        direction = np.zeros_like(a, dtype=np.uint8)
+    for k, (dy, dx) in enumerate(DIRECTIONS):
         u = p[4 + dy : 4 + dy + h, 4 + dx : 4 + dx + w] - a
         v = p[4 - dy : 4 - dy + h, 4 - dx : 4 - dx + w] - a
         score = np.maximum(score, np.maximum(np.minimum(u, v), np.minimum(-u, -v)))
@@ -121,10 +142,13 @@ def response(gray):
         m = np.pad(avg, 4, mode="reflect")
         left = m[4 + dy : 4 + dy + h, 4 + dx : 4 + dx + w] - avg
         right = m[4 - dy : 4 - dy + h, 4 - dx : 4 - dx + w] - avg
-        along = np.maximum(
-            along, np.maximum(np.minimum(left, right), np.minimum(-left, -right))
-        )
-    return {"mean": base, "sides": score, "along": along}
+        candidate = np.maximum(np.minimum(left, right), np.minimum(-left, -right))
+        if return_orientation:
+            # При равенстве неотрицательных откликов сохраняется первый.
+            direction[candidate > along] = k
+        along = np.maximum(along, candidate)
+    scores = {"mean": base, "sides": score, "along": along}
+    return (scores, direction) if return_orientation else scores
 
 
 def detect(score, t):
