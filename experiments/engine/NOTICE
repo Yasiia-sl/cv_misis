@@ -1,0 +1,6 @@
+BGCrack, Boundary Guidance Crack Segmentation Model
+https://github.com/hzlbbfrog/BGCrack/tree/4f8da0eeee525f7d7839496177bfda345ca0f59d
+Apache License 2.0, see LICENSE. Original files from the Model directory.
+Changes for this pilot: Model/BGCrack.py uses smaller DCT grids for 64 x 64 patches.
+Model/Module/utils.py places the fixed gradient filters on CPU.
+The included model parameters were trained independently on synthetic data.

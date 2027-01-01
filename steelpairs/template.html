@@ -1,0 +1,44 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SteelPairs | Связность линий</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1070px;background:#f0f3f5;color:#142f3e;font:16px/1.5 system-ui}header,nav,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}strong{font-size:21px}small{color:#4d6573}section{display:grid;grid-template-columns:1.28fr 1fr;gap:24px;margin-top:18px}article,aside{background:white;border:1px solid #d6e0e5;padding:18px;border-radius:16px}canvas{width:100%;display:block;border-radius:6px;margin-bottom:12px}button,label,input{font:inherit;border:1px solid #bfd0d9;background:white;border-radius:8px;color:inherit;padding:9px 13px;cursor:pointer}button:hover,label:hover{background:#e8f4f3}button:disabled{opacity:.42;cursor:default}#save,.on{background:#006b64;color:white}progress{width:100%;accent-color:#00766d;margin:8px 0;height:9px}h1{font-size:24px;line-height:1.24;margin:6px 0 12px}p{margin:8px 0 12px}#choices button{display:block;width:100%;text-align:left;margin:8px 0;padding:13px;font-weight:600}b{color:#006b64}input{width:75px}nav{justify-content:space-between;margin:9px 0}#note{font-size:14px;color:#904000}#choices button.on:hover{color:#006b64} @media(max-width:740px){body{padding:10px}section{grid-template-columns:1fr;gap:8px}article,aside{padding:12px}canvas{max-width:420px;margin:auto}h1{font-size:19px}}
+</style>
+<header><strong>SteelPairs <small> / NEU</small></strong><div class="bar"><label>Открыть JSON<input type="file" id="load" accept=".json" hidden></label><button id="save">Скачать разметку</button></div></header>
+<progress id="progress"></progress><div class="bar"><b id="count"></b><small id="note"></small></div>
+<section><article><canvas id="photo" width="800" height="800"></canvas><nav><button id="hide">Скрыть метки</button><button id="zoom">Увеличить участок</button></nav><small>Показан исходный снимок без маски. Оценивай участки в центрах двух колец. Нажми пробел, чтобы скрыть или вернуть кольца.</small></article>
+<aside><nav><button id="back">Назад</button><span>Пара <input type="number" id="num" min="1" max="232"> из 232</span><button id="next">Далее</button></nav>
+<h1>Через обе точки проходит одна непрерывная линия?</h1>
+<p>Проследи видимый след от одного кольца до другого. Если между штрихами виден фон или линии идут рядом, выбери второй ответ.</p>
+<div id="choices"><button data-v="join">1　Да, видна одна линия</button><button data-v="separate">2　Нет, участки разделены</button><button data-v="unclear">3　По снимку неясно</button><button data-v="invalid">4　Метка вне линии</button></div>
+<p><small>Если след теряется в шуме или непонятно, как он проходит через пересечение, нажми 3. Если хотя бы одна метка явно стоит на фоне, нажми 4. Не пытайся угадать физический тип дефекта.</small></p>
+<nav><button id="clear">Снять ответ</button><button id="todo">К пропущенной</button></nav><small>После ответа откроется следующая пара. Для паузы скачай JSON. Чтобы продолжить, открой этот файл через кнопку вверху. Данные остаются на устройстве.</small>
+</aside></section><footer><small>Источник снимков · NEU_DET_Seg · 116 изображений горячекатаной стали. Каждую пару оценивай независимо.</small></footer>
+<script>
+const tasks=/*TASKS*/null, imgs=/*IMAGES*/null, key='SteelPairs-v1', $=id=>document.getElementById(id), ctx=$('photo').getContext('2d'), buttons=[...document.querySelectorAll('[data-v]')];
+let a={},i=0,zoom=false,show=true,seq=0,ready=false;
+const valid=obj=>obj&&typeof obj==='object'&&Object.entries(obj).every(([k,v])=>tasks[Number(k)-1]?.task===Number(k)&&buttons.some(b=>b.dataset.v===v));
+try{let obj=JSON.parse(localStorage.getItem(key));if(valid(obj)){a=obj;i=Math.max(0,tasks.findIndex(t=>!a[t.task]))}}catch{}
+function render(){
+let t=tasks[i],n=Object.keys(a).length;
+$('num').value=i+1;$('progress').max=tasks.length;$('progress').value=n;$('count').textContent='Размечено '+n+' из '+tasks.length;
+$('note').textContent=n===tasks.length?'Готово. Скачай итоговый JSON.':'Скачай JSON перед закрытием страницы.';
+$('back').disabled=i===0;$('next').disabled=i===tasks.length-1;
+$('hide').textContent=show?'Скрыть метки':'Показать метки';$('zoom').textContent=zoom?'Весь снимок':'Увеличить участок';
+buttons.forEach(b=>b.classList.toggle('on',b.dataset.v===a[t.task]));
+let ticket=++seq,p=new Image();ready=false;
+p.onload=()=>{if(ticket!==seq)return;
+let w=zoom?Math.max(58,Math.abs(t.x1-t.x2)+30,Math.abs(t.y1-t.y2)+30):200;
+let x=Math.max(0,Math.min(200-w,(t.x1+t.x2-w)/2)),y=Math.max(0,Math.min(200-w,(t.y1+t.y2-w)/2));
+ctx.drawImage(p,x,y,w,w,0,0,800,800);
+if(show)for(let [u,v] of [[t.x1,t.y1],[t.x2,t.y2]]){ctx.beginPath();ctx.arc((u+.5-x)*800/w,(v+.5-y)*800/w,zoom?23:13,0,2*Math.PI);ctx.lineWidth=6;ctx.strokeStyle='#12252a';ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#68fff0';ctx.stroke()}ready=true};p.src=imgs[t.frame]}
+function move(n){i=Math.max(0,Math.min(tasks.length-1,n));show=true;render()}
+function store(){try{localStorage.setItem(key,JSON.stringify(a))}catch{}}
+buttons.forEach(b=>b.onclick=()=>{if(!ready)return;a[i+1]=b.dataset.v;store();move(i+1)});
+$('clear').onclick=()=>{delete a[i+1];store();render()};
+$('todo').onclick=()=>{let index=tasks.findIndex(t=>!a[t.task]);if(index>=0)move(index)};
+$('hide').onclick=()=>{show=!show;render()};$('zoom').onclick=()=>{zoom=!zoom;render()};
+$('num').onchange=e=>move(Math.round(+e.target.value)-1);$('back').onclick=()=>move(i-1);$('next').onclick=()=>move(i+1);
+document.onkeydown=e=>{if(e.target.tagName==='INPUT'||e.repeat)return;if(e.key===' '){e.preventDefault();$('hide').click()}if(e.key==='ArrowLeft')move(i-1);if(e.key==='ArrowRight')move(i+1);if(/^[1-4]$/.test(e.key))buttons[Number(e.key)-1].click()};
+$('save').onclick=()=>{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify({dataset:key,answers:a},null,2)],{type:'application/json'}));link.download='SteelPairs_'+Object.keys(a).length+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)};
+$('load').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(d.dataset!==key||!valid(d.answers))throw Error();if(Object.keys(a).length&&!confirm('Заменить текущие ответы загруженными?'))return;a=d.answers;store();move(tasks.findIndex(t=>!a[t.task]))}catch{alert('Нужен файл ответов SteelPairs-v1.')}finally{e.target.value=''}};
+render()
+</script></html>

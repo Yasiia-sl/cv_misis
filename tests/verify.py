@@ -286,7 +286,7 @@ assert round(100 * (cov.median() - cov.median().loc[0, 0]).abs().max(), 1) == 3.
 tex = (root / "article.tex").read_text(encoding="utf-8")
 files = re.findall(r"\\includegraphics(?:\[[^]]*\])?\{([^}]+)\}", tex)
 assert files and all((root / file).is_file() for file in files)
-assert files[0] == "figures/severstal_details.png"
+assert files[0] == "figures/severstal.pdf"
 assert {"2e2f5467c.jpg", "2d61e4f9f.jpg", "2cfa58247.jpg", "2cd524ca5.jpg"} <= set(sev.image)
 citations = re.findall(r"\\cite\{([^}]+)\}", tex)
 assert list(dict.fromkeys(citations)) == re.findall(r"\\bibitem\{([^}]+)\}", tex)

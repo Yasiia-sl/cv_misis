@@ -13,3 +13,7 @@ demo/
 cracklink/photos/
 *.joblib
 train.csv
+experiments/cache/
+neu/
+frames/
+steelpairs/SteelPairs.html
