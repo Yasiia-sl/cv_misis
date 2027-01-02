@@ -1,0 +1,56 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Связность царапин · NEU</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#11273a;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1120px,94%);margin:3vh auto}header,.bar,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+small{font-size:13px;font-weight:650;letter-spacing:1px;color:#425870}header small{margin-right:auto}
+h1{font-size:clamp(23px,3vw,36px);line-height:1.15;letter-spacing:-.8px;margin:.45em 0 .25em}p{margin:.5em 0 .9em;max-width:90ch}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}figure{margin:0;background:white;min-width:0;border:1px solid #d5dee5;border-radius:12px;overflow:hidden}
+figcaption{padding:10px 12px;font-weight:650}canvas{display:block;width:100%;height:auto;background:#111;image-rendering:pixelated}
+figure div{padding:10px 12px;min-height:44px;font-size:15px}
+.bar{margin:18px 0 14px}button,select{font:inherit;padding:8px 11px;border:1px solid #b3c2cf;color:inherit;background:white;border-radius:7px;cursor:pointer}
+button:hover{background:#dde7f0}label{cursor:pointer}#name{margin-left:auto;font-variant-numeric:tabular-nums}
+footer{padding:14px 0 0}#detail{padding:10px 14px;background:#d9ede8;border-radius:8px;margin-top:12px}#detail.bad{background:#ffe5cf}
+.note{font-size:14px;color:#43586d;margin:1em 0}#index{font-weight:600}
+@media(max-width:680px){.grid{grid-template-columns:1fr}#name{margin-left:0}figure{max-width:420px}main{margin-bottom:28px}.bar{gap:7px}}
+</style>
+<main><header><small>NEU &nbsp; / &nbsp; STEELPAIRS</small><small>116 фотографий · 231 пара · L₂ · запуск 1</small></header>
+<h1>Принадлежат ли два участка одной царапине?</h1>
+<p>Цветными квадратами отмечены два участка по 5 × 5 пикселей. Белым показана маска сети. Если в одной из рамок маска отсутствовала, порог снижался до появления отклика в обеих рамках.</p>
+<div class="bar"><select id="filter" aria-label="Примеры"><option value="all">Все пары</option><option value="fix">Пропуск исправлен</option><option value="bad">Ошибка после снижения порога</option><option value="wrong">Все ошибки итогового решения</option><option value="same">Порог не изменился</option></select>
+<button id="back" aria-label="Предыдущий пример">←</button><select id="pick" aria-label="Номер задания"></select><button id="next" aria-label="Следующий пример">→</button><span id="index"></span><span id="name"></span></div>
+<div class="grid"><figure><figcaption>Фотография NEU</figcaption><canvas width="600" height="600"></canvas><div id="truth"></div></figure>
+<figure><figcaption>Порог 0,05</figcaption><canvas width="600" height="600"></canvas><div id="prior"></div></figure>
+<figure><figcaption id="level"></figcaption><canvas width="600" height="600"></canvas><div id="post"></div></figure></div>
+<footer><label><input id="zoom" type="checkbox" checked> Увеличить участок</label><label><input id="boxes" type="checkbox" checked> Показать рамки</label></footer>
+<div id="detail"></div>
+<p class="note">Результаты первого запуска сохранены для всех пар. Сеть получила полное изображение. Точки использованы при проверке связи по маске. Визуальная оценка взята из SteelPairs. На снимках оценивалась непрерывность видимого следа. Физическую глубину повреждения по этим данным установить нельзя.</p></main>
+<script>
+const [rows,photos]=/*PAYLOAD*/;
+const el=id=>document.getElementById(id), txt={join:"Один след",separate:"Разные следы",missing:"Пропуск участка"};
+let options=[],token=0;
+function choose(id){
+const k=el("filter").value;options=rows.filter(r=>({all:true,fix:r.prior==="missing"&&r.post===r.truth,bad:r.prior==="missing"&&r.post!==r.truth,wrong:r.post!==r.truth,same:r.prior!=="missing"})[k]);
+el("pick").replaceChildren(...options.map(r=>new Option("Пара "+r.id,r.id)));if(options.some(r=>r.id===id))el("pick").value=id;render()}
+function draw(no,img,r){
+const c=document.querySelectorAll("canvas")[no].getContext("2d");const w=el("zoom").checked?84:200, k=600/w;
+const start=v=>Math.min(200-w,Math.max(0,Math.floor((v[0]+v[1]-w)/2)));
+let x=start(r.x),y=start(r.y);c.imageSmoothingEnabled=false;c.drawImage(img,x,y,w,w,0,0,600,600);
+if(el("boxes").checked)for(let j=0;j<2;j++){c.strokeStyle=j?"#00dfff":"#ff8b23";c.lineWidth=3.5;c.strokeRect((r.x[j]-2-x)*k,(r.y[j]-2-y)*k,5*k,5*k)}
+}
+function render(){
+let code=++token;let r=options[el("pick").selectedIndex];let im=new Image();im.onload=()=>{if(token===code)draw(0,im,r)};im.src=photos[r.name];
+for(let j=0;j<2;j++){const b=atob(r.bits[j]),c=document.createElement("canvas");c.width=200;c.height=200;
+const ctx=c.getContext("2d"),buf=ctx.createImageData(200,200);
+for(let i=0;i<40000;i++){const value=b.charCodeAt(i>>3)&(128>>(i%8))?255:12;buf.data.set([value,value,value,255],i*4)}
+ctx.putImageData(buf,0,0);draw(j+1,c,r)}
+el("index").textContent=(el("pick").selectedIndex+1)+" из "+options.length;
+el("name").textContent=r.name;el("truth").textContent="Разметка · "+txt[r.truth];el("prior").textContent=txt[r.prior];el("post").textContent=txt[r.post];
+el("level").textContent=r.prior==="missing"?"Порог "+r.t.toLocaleString("ru-RU",{maximumSignificantDigits:4}):"Порог сохранен";
+el("detail").className=r.post===r.truth?"":"bad";el("detail").textContent=(r.prior==="missing"?"Порог снижен. ":"Оба участка найдены сразу. ")+(r.post===r.truth?"Ответ совпал с разметкой.":r.post==="join"?"Два разных следа ошибочно соединены.":"Один след ошибочно разделен на два.");
+}
+function step(n){el("pick").selectedIndex=(el("pick").selectedIndex+n+options.length)%options.length;render()}
+el("next").onclick=()=>step(1);el("back").onclick=()=>step(-1);el("filter").onchange=()=>choose(0);
+for(const id of ["pick","boxes","zoom"])el(id).onchange=render;
+choose(33);
+</script></html>

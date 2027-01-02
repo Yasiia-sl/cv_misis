@@ -17,3 +17,9 @@ experiments/cache/
 neu/
 frames/
 steelpairs/SteelPairs.html
+
+# Локальные снимки, прогнозы и демонстрация
+steelbreak/SteelBreak_NEU.html
+steelbreak/real/tmp_*.npz
+steelbreak/real/binary.npz
+steelbreak/cache/
